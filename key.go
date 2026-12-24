@@ -153,6 +153,9 @@ func Encode(uuid string, opts ...Option) (Key, error) {
 	if len(uuid) != UUIDLength {
 		return "", fmt.Errorf("invalid UUID length: expected %d characters, got %d", UUIDLength, len(uuid))
 	}
+	if !isValidUUID(uuid) {
+		return "", errors.New("invalid UUID: expected hexadecimal digits in the form 8-4-4-4-12")
+	}
 
 	// Pre-allocate a strings.Builder with exact capacity
 	var builder strings.Builder
@@ -178,6 +181,25 @@ func Encode(uuid string, opts ...Option) (Key, error) {
 	processAndWritePart(&builder, uuid[28:36])
 
 	return Key(builder.String()), nil
+}
+
+// isValidUUID checks that uuid has hyphens at the standard positions and
+// hexadecimal digits everywhere else. The length must already be UUIDLength.
+func isValidUUID(uuid string) bool {
+	for i := range UUIDLength {
+		c := uuid[i]
+		switch i {
+		case 8, 13, 18, 23:
+			if c != '-' {
+				return false
+			}
+		default:
+			if (c < '0' || c > '9') && (c < 'a' || c > 'f') && (c < 'A' || c > 'F') {
+				return false
+			}
+		}
+	}
+	return true
 }
 
 func processAndWritePart(builder *strings.Builder, src string) {
