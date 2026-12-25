@@ -91,7 +91,12 @@ func runAPIKey(cmd *cobra.Command, args []string) error {
 	}
 	
 	// Decode the key to get the UUID
-	u, _ := apiKey.Key.Decode()
+	u, err := apiKey.Key.Decode()
+	if err != nil {
+		err = fmt.Errorf("error decoding API key: %w", err)
+		outputError(err)
+		return err
+	}
 	
 	// Calculate entropy bits based on entropy string length
 	entropyBits := 0

@@ -3,6 +3,7 @@ package uuidkey
 
 import (
 	"encoding/binary"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"strconv"
@@ -132,19 +133,6 @@ func (k Key) UUID() (string, error) {
 	return k.Decode()
 }
 
-// decode will convert your given string into original UUID part string
-func decode(s string) string {
-	// Decode using number-based crock32 approach
-	n, err := crock32Decode(s)
-	if err != nil {
-		// Fall back to zero on error
-		return "00000000"
-	}
-
-	// Format as 8-character hex string
-	return fmt.Sprintf("%08x", n)
-}
-
 // Encode will encode a given UUID string into a Key.
 // It pre-allocates the exact string capacity needed for better performance.
 func Encode(uuid string, opts ...Option) (Key, error) {
@@ -261,62 +249,27 @@ func writeEncodedPart(builder *strings.Builder, n uint64) {
 	builder.WriteString(encoded)
 }
 
-// Decode will decode a given Key into a UUID string with basic length validation.
+// Decode will decode a given Key into a UUID string without checking the full Key format.
+// It returns an error if the Key has the wrong length or a part that cannot be decoded.
 func (k Key) Decode() (string, error) {
-	// determine if we should expect hyphens given the length of the key
-	hyphens := false
-	length := len(k)
-	if length != KeyLengthWithoutHyphens {
-		if length != KeyLengthWithHyphens {
-			return "", fmt.Errorf("invalid Key length: expected %d or %d characters, got %d",
-				KeyLengthWithoutHyphens, KeyLengthWithHyphens, length)
-		}
-		hyphens = true
+	uuid, err := k.Bytes()
+	if err != nil {
+		return "", err
 	}
 
-	var builder strings.Builder
-	builder.Grow(UUIDLength) // Pre-allocate exact size needed: 36 bytes
+	// Format as 8-4-4-4-12 hexadecimal digits
+	var buf [UUIDLength]byte
+	hex.Encode(buf[0:8], uuid[0:4])
+	buf[8] = '-'
+	hex.Encode(buf[9:13], uuid[4:6])
+	buf[13] = '-'
+	hex.Encode(buf[14:18], uuid[6:8])
+	buf[18] = '-'
+	hex.Encode(buf[19:23], uuid[8:10])
+	buf[23] = '-'
+	hex.Encode(buf[24:36], uuid[10:16])
 
-	// select the 4 parts of the key string
-	var s1, s2, s3, s4 string
-	s := string(k)
-	if hyphens {
-		s1 = s[0:7]   // [38QARV0]-1ET0G6Z-2CJD9VA-2ZZAR0X
-		s2 = s[8:15]  // 38QARV0-[1ET0G6Z]-2CJD9VA-2ZZAR0X
-		s3 = s[16:23] // 38QARV0-1ET0G6Z-[2CJD9VA]-2ZZAR0X
-		s4 = s[24:31] // 38QARV0-1ET0G6Z-2CJD9VA-[2ZZAR0X]
-	} else {
-		s1 = s[0:7]   // [38QARV0]1ET0G6Z2CJD9VA2ZZAR0X
-		s2 = s[7:14]  // 38QARV0[1ET0G6Z]2CJD9VA2ZZAR0X
-		s3 = s[14:21] // 38QARV01ET0G6Z[2CJD9VA]2ZZAR0X
-		s4 = s[21:28] // 38QARV01ET0G6Z2CJD9VA[2ZZAR0X]
-	}
-
-	// decode each string part into original UUID part string
-	n1 := decode(s1)
-	n2 := decode(s2)
-	n3 := decode(s3)
-	n4 := decode(s4)
-
-	// select the 4 parts of the decoded parts
-	n2a := n2[0:4]
-	n2b := n2[4:8]
-	n3a := n3[0:4]
-	n3b := n3[4:8]
-
-	// Write parts with proper formatting
-	builder.WriteString(n1)
-	builder.WriteByte('-')
-	builder.WriteString(n2a)
-	builder.WriteByte('-')
-	builder.WriteString(n2b)
-	builder.WriteByte('-')
-	builder.WriteString(n3a)
-	builder.WriteByte('-')
-	builder.WriteString(n3b)
-	builder.WriteString(n4)
-
-	return builder.String(), nil
+	return string(buf[:]), nil
 }
 
 // Bytes converts a Key to a [16]byte UUID.

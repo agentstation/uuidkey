@@ -727,13 +727,28 @@ func TestDecodeErrorMessage(t *testing.T) {
 			key:           "",
 			expectedError: "invalid Key length: expected 28 or 31 characters, got 0",
 		},
+		{
+			name:          "Part too large for 32 bits",
+			key:           "38QARV0-ZZZZZZZ-2CJD9VA-2ZZAR0X",
+			expectedError: "failed to decode Key part: crock32.Decode: integer overflow",
+		},
+		{
+			name:          "Part too large for 32 bits without hyphens",
+			key:           "38QARV0ZZZZZZZ2CJD9VA2ZZAR0X",
+			expectedError: "failed to decode Key part: crock32.Decode: integer overflow",
+		},
+		{
+			name:          "Invalid character",
+			key:           "38QARV0-1ET0G6Z-2CJD9VA-2ZZAR0!",
+			expectedError: "failed to decode Key part: crock32.Decode: invalid character !",
+		},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			_, err := tt.key.Decode()
+			uuid, err := tt.key.Decode()
 			if err == nil {
-				t.Error("Expected error, got nil")
+				t.Errorf("Expected error, got nil and UUID %q", uuid)
 				return
 			}
 			if err.Error() != tt.expectedError {
@@ -895,75 +910,6 @@ func TestBytesErrorHandling(t *testing.T) {
 				if !strings.Contains(err.Error(), expectedErrMsg) {
 					t.Errorf("Expected error message to contain %q, got %q", expectedErrMsg, err.Error())
 				}
-			}
-		})
-	}
-}
-
-// TestDecodeErrorPath tests the error handling path in the decode function
-// by using keys that pass length validation but contain values that cause overflow
-func TestDecodeErrorPath(t *testing.T) {
-	// Create a key with all Z's that will cause overflow in some parts
-	// ZZZZZZZZ in base32 would overflow uint32 (max 4,294,967,295)
-	overflowKey := Key("ZZZZZZZ-ZZZZZZZ-ZZZZZZZ-ZZZZZZZ")
-
-	// This key has valid length and format, so it will pass initial validation
-	// but will trigger the error path in decode() due to overflow
-	result, err := overflowKey.Decode()
-
-	// We should get a valid UUID format back (with fallback zeros)
-	if err != nil {
-		t.Errorf("Unexpected error: %v", err)
-	}
-
-	// The result should contain the fallback "00000000" for the overflow parts
-	if !strings.Contains(result, "00000000") {
-		t.Errorf("Expected result to contain fallback zeros, got %s", result)
-	}
-
-	// Test without hyphens
-	overflowKeyNoHyphens := Key("ZZZZZZZZZZZZZZZZZZZZZZZZZZZZ")
-	result2, err2 := overflowKeyNoHyphens.Decode()
-
-	if err2 != nil {
-		t.Errorf("Unexpected error: %v", err2)
-	}
-
-	if !strings.Contains(result2, "00000000") {
-		t.Errorf("Expected result to contain fallback zeros, got %s", result2)
-	}
-}
-
-// TestDecodeWithInvalidCrock32 specifically tests decode function with invalid input
-func TestDecodeWithInvalidCrock32(t *testing.T) {
-	// Test the decode function directly with invalid input that triggers the error path
-	tests := []struct {
-		name     string
-		input    string
-		expected string
-	}{
-		{
-			name:     "overflow input",
-			input:    "ZZZZZZZZ", // 8 Z's would overflow uint32
-			expected: "00000000",
-		},
-		{
-			name:     "invalid characters",
-			input:    "!@#$%^&",
-			expected: "00000000",
-		},
-		{
-			name:     "mixed invalid",
-			input:    "ABC!DEF",
-			expected: "00000000",
-		},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			result := decode(tt.input)
-			if result != tt.expected {
-				t.Errorf("decode(%s) = %s, want %s", tt.input, result, tt.expected)
 			}
 		})
 	}
