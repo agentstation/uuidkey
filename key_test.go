@@ -141,6 +141,22 @@ func TestEncodeDecode(t *testing.T) {
 	}
 }
 
+// TestEncodeInvalidUUID tests that a string of the right length that is not
+// a UUID is refused instead of being encoded as zeros.
+func TestEncodeInvalidUUID(t *testing.T) {
+	invalidUUIDs := []string{
+		"g1756360-5da0-40df-9926-a76abff5601d", // Not a hexadecimal digit
+		"d1756360-5da0-40df-9926-a76abff5601 ", // Space
+		"d17563605da0-40df-9926-a76abff5601d0", // Hyphen missing
+		"d1756360_5da0_40df_9926_a76abff5601d", // Wrong separator
+	}
+	for _, uuid := range invalidUUIDs {
+		if key, err := Encode(uuid); err == nil {
+			t.Errorf("Encode(%q) returned %q instead of an error", uuid, key)
+		}
+	}
+}
+
 // TestUUIDString tests the UUID method for both with and without hyphens
 func TestUUIDString(t *testing.T) {
 	validKeyWithHyphens := Key("38QARV0-1ET0G6Z-2CJD9VA-2ZZAR0X")
