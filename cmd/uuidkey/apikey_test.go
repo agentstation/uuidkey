@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"strings"
 	"testing"
+
+	"github.com/agentstation/uuidkey"
 )
 
 func TestAPIKeyCommand(t *testing.T) {
@@ -310,6 +312,20 @@ func TestAPIKeyEdgeCases(t *testing.T) {
 			wantErr: true,
 			check: func(t *testing.T, output string) {
 				assertContains(t, output, "invalid checksum")
+			},
+		},
+		{
+			name: "parse key that is not a UUID",
+			// The checksum is correct, but the second key part does not fit in 32 bits
+			args: []string{"apikey", uuidkey.APIKey{
+				Prefix:  "TEST",
+				Key:     "38QARV0ZZZZZZZ2CJD9VA2ZZAR0X",
+				Entropy: "JBJLSO7WBNWY3F",
+			}.String()},
+			wantErr: true,
+			check: func(t *testing.T, output string) {
+				assertContains(t, output, "error decoding API key")
+				assertNotContains(t, output, "Valid API Key")
 			},
 		},
 	}
